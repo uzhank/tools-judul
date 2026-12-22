@@ -26,7 +26,7 @@ li button{padding:3px 10px;margin:6px 6px 0 0;font-size:.85rem}
 <textarea id="old" rows="7" placeholder="Tempel semua judul post/video di sini"></textarea>
 
 <h2>Buat ide judul baru</h2>
-<label for="topic">Topik atau kata kunci</label>
+<label for="topic">Kata kunci utama (dipakai juga untuk cek SEO)</label>
 <input id="topic" placeholder="contoh: budidaya lele di ember">
 <button id="gen">Buat 8 judul</button>
 
@@ -66,7 +66,10 @@ function show(title){
  copy.onclick=()=>navigator.clipboard.writeText(title).then(()=>copy.textContent='Tersalin',()=>copy.textContent='Gagal menyalin');
  const add=document.createElement('button');add.textContent='Simpan ke judul lama';
  add.onclick=()=>{$('old').value=[...olds(),title].join('\n');save();add.textContent='Tersimpan';add.disabled=true};
- li.append(b,i,copy,add);$('out').append(li);
+ const k=clean($('topic').value),pos=clean(title).indexOf(k),n=title.length;
+ const seo=document.createElement('small');
+ seo.textContent=`SEO: ${n} karakter (${n>60?'berisiko terpotong di Google':n<30?'terlalu pendek, tambah detail':'panjang pas'}). `+(!k?'Isi kata kunci untuk cek posisinya.':pos<0?'Kata kunci belum ada di judul.':pos<20?'Kata kunci ada di awal, bagus.':'Coba geser kata kunci ke depan.')+` Slug: ${clean(title).replace(/ /g,'-')}`;
+ li.append(b,i,seo,copy,add);$('out').append(li);
 }
 $('check').onclick=()=>{
  const t=$('mine').value.trim();
