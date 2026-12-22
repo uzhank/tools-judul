@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cek Judul Unik</title>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#172033;--mut:#5b667c;--line:#c9d2e0;--acc:#2447d8;--on:#fff;--ok:#0d7a4f;--warn:#9a6200;--bad:#bd2b2b;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10151f;--card:#1a2130;--ink:#e8edf6;--mut:#9aa6bd;--line:#35405a;--acc:#8ea6ff;--on:#10151f;--ok:#5fd3a0;--warn:#e8b255;--bad:#ff8a8a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10151f;--card:#1a2130;--ink:#e8edf6;--mut:#9aa6bd;--line:#35405a;--acc:#8ea6ff;--on:#10151f;--ok:#5fd3a0;--warn:#e8b255;--bad:#ff8a8a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px}
+h1{margin:0;font-size:1.8rem}h2{font-size:1.1rem;margin:28px 0 4px}
+p{color:var(--mut);margin:4px 0 8px}
+label{display:block;font-weight:600;margin:14px 0 4px}
+textarea,input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;padding:9px 16px;margin-top:10px;border:0;border-radius:8px;background:var(--acc);color:var(--on);cursor:pointer}
+button:disabled{opacity:.5}
+li{background:var(--card);border-left:5px solid;padding:10px 12px;margin:8px 0;list-style:none;overflow-wrap:anywhere}
+ul{padding:0;margin:0}
+li small{display:block;color:var(--mut)}
+li button{padding:3px 10px;margin:6px 6px 0 0;font-size:.85rem}
+</style></head><body><main>
+<h1>Cek judul unik</h1>
+<p>Supaya judul barumu tidak saling rebutan pembaca dengan post lama.</p>
+<label for="old">Judul lama kamu (satu baris satu judul)</label>
+<textarea id="old" rows="7" placeholder="Tempel semua judul post/video di sini"></textarea>
+
+<h2>Buat ide judul baru</h2>
+<label for="topic">Topik atau kata kunci</label>
+<input id="topic" placeholder="contoh: budidaya lele di ember">
+<button id="gen">Buat 8 judul</button>
+
+<h2>Atau cek judulmu sendiri</h2>
+<input id="mine" aria-label="Judul yang mau dicek" placeholder="Ketik judul yang mau dicek">
+<button id="check">Cek kemiripan</button>
+<p id="msg" role="status"></p>
+<ul id="out"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+try{$('old').value=localStorage.getItem('old')||''}catch(e){}
+const save=()=>{try{localStorage.setItem('old',$('old').value)}catch(e){}};
+$('old').oninput=save;
+const olds=()=>$('old').value.split('\n').map(s=>s.trim()).filter(Boolean);
+const stop=new Set('yang di ke dari dan untuk dengan cara ini itu a the to of'.split(' '));
+const clean=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const words=s=>new Set(clean(s).split(' ').filter(w=>w&&!stop.has(w)));
+const grams=s=>{const t=clean(s),g=new Set();for(let i=0;i<t.length-2;i++)g.add(t.slice(i,i+3));return g};
+const dice=(a,b)=>{if(!a.size||!b.size)return 0;let n=0;a.forEach(x=>b.has(x)&&n++);return 2*n/(a.size+b.size)};
+function score(t){
+ let best={p:0,title:''};
+ for(const o of olds()){
+  const p=clean(o)===clean(t)?100:Math.round(100*Math.max(dice(words(t),words(o)),dice(grams(t),grams(o))));
+  if(p>best.p)best={p,title:o};
+ }
+ return best;
+}
+function show(title){
+ const s=score(title),li=document.createElement('li');
+ const [label,c]=s.p>=60?['Terlalu mirip','bad']:s.p>=35?['Agak mirip','warn']:['Aman','ok'];
+ li.style.borderColor=`var(--${c})`;
+ const b=document.createElement('strong');b.textContent=title;
+ const i=document.createElement('small');
+ i.textContent=`${label}, kemiripan ${s.p}%`+(s.p?` dengan “${s.title}”`:'');
+ const copy=document.createElement('button');copy.textContent='Salin';
+ copy.onclick=()=>navigator.clipboard.writeText(title).then(()=>copy.textContent='Tersalin',()=>copy.textContent='Gagal menyalin');
+ const add=document.createElement('button');add.textContent='Simpan ke judul lama';
+ add.onclick=()=>{$('old').value=[...olds(),title].join('\n');save();add.textContent='Tersimpan';add.disabled=true};
+ li.append(b,i,copy,add);$('out').append(li);
+}
+$('check').onclick=()=>{
+ const t=$('mine').value.trim();
+ $('out').textContent='';
+ if(!t){$('msg').textContent='Ketik dulu judulnya.';return}
+ $('msg').textContent=olds().length?'':'Daftar judul lama masih kosong, jadi belum ada pembanding.';
+ show(t);
+};
+const pola=['Panduan {t} untuk Pemula dari Nol','7 Kesalahan {t} yang Sering Tidak Disadari','Berapa Modal {t}? Ini Rinciannya','{t}: Pengalaman Pertama dan Pelajarannya','Sebelum Mulai {t}, Cek 5 Hal Ini','Kenapa {t} Sering Gagal? Ini Solusinya','Tanya Jawab Seputar {t}','{t} Modal Kecil, Apa Saja Bisa Dihemat?','Checklist {t} yang Bisa Langsung Dipakai','Mitos dan Fakta tentang {t}','{t} di Rumah: Apa yang Perlu Disiapkan?','Cara Mengevaluasi Hasil {t}'];
+$('gen').onclick=()=>{
+ const topic=$('topic').value.trim();
+ $('out').textContent='';
+ if(!topic){$('msg').textContent='Isi dulu topiknya.';return}
+ const t=topic.replace(/(^|\s)\S/g,c=>c.toUpperCase());
+ $('msg').textContent='';
+ pola.map(p=>p.replace('{t}',()=>t))
+  .map(j=>({j,p:score(j).p,r:Math.random()}))
+  .sort((x,y)=>x.p-y.p||x.r-y.r).slice(0,8).forEach(x=>show(x.j));
+};
+</script></body></html>
