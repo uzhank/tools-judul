@@ -22,12 +22,16 @@ li button{padding:3px 10px;margin:6px 6px 0 0;font-size:.85rem}
 </style></head><body><main>
 <h1>Cek judul unik</h1>
 <p>Supaya judul barumu tidak saling rebutan pembaca dengan post lama.</p>
+<label for="wp">Ambil otomatis dari WordPress</label>
+<input id="wp" placeholder="domainkamu.com"><button id="pull">Ambil judul</button>
 <label for="old">Judul lama kamu (satu baris satu judul)</label>
 <textarea id="old" rows="7" placeholder="Tempel semua judul post/video di sini"></textarea>
 
 <h2>Buat ide judul baru</h2>
 <label for="topic">Kata kunci utama (dipakai juga untuk cek SEO)</label>
 <input id="topic" placeholder="contoh: budidaya lele di ember">
+<button id="riset">Riset kata kunci</button>
+<div id="res"></div>
 <button id="gen">Buat 8 judul</button>
 
 <h2>Atau cek judulmu sendiri</h2>
@@ -88,5 +92,47 @@ $('gen').onclick=()=>{
  pola.map(p=>p.replace('{t}',()=>t))
   .map(j=>({j,p:score(j).p,r:Math.random()}))
   .sort((x,y)=>x.p-y.p||x.r-y.r).slice(0,8).forEach(x=>show(x.j));
+};
+
+$('pull').onclick=async()=>{
+ const d=$('wp').value.trim().replace(/^https?:\/\//,'').replace(/\/+$/,'');
+ if(!d){$('msg').textContent='Isi domainnya dulu.';return}
+ $('pull').disabled=true;$('msg').textContent='Mengambil judul…';
+ try{
+  const all=[];let pages=1;
+  for(let p=1;p<=pages;p++){
+   const r=await fetch(`https://${d}/wp-json/wp/v2/posts?per_page=100&page=${p}&_fields=title`);
+   if(!r.ok)throw 0;
+   pages=+r.headers.get('X-WP-TotalPages')||1;
+   for(const x of await r.json()){const e=document.createElement('textarea');e.innerHTML=x.title.rendered;all.push(e.value)}
+  }
+  $('old').value=[...new Set([...olds(),...all])].join('\n');save();
+  $('msg').textContent=`${all.length} judul diambil.`;
+ }catch(e){$('msg').textContent='Gagal mengambil. Cek domain, atau situsmu menutup akses REST API.'}
+ $('pull').disabled=false;
+};
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;$('res').append(e);return e}
+$('riset').onclick=()=>{
+ const q=$('topic').value.trim();$('res').textContent='';
+ if(!q){$('msg').textContent='Isi kata kuncinya dulu.';return}
+ const k=[...words(q)];
+ const hit=olds().filter(o=>{const w=words(o);return k.length&&k.every(x=>w.has(x))});
+ el('p',hit.length?`Hati-hati: ${hit.length} judul lama sudah memuat kata kunci ini. Pilih sudut lain atau perbarui post lama.`:'Belum ada judul lama yang memuat semua kata kunci ini.');
+ hit.slice(0,10).forEach(h=>el('p','• '+h));
+ const a=el('a','Buka grafik di Google Trends (Indonesia, 12 bulan)');
+ a.href='https://trends.google.com/trends/explore?geo=ID&q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener';
+ const info=el('p','Mencari saran pencarian…');
+ const sc=document.createElement('script'),cb='saran'+Date.now();
+ const done=()=>{clearTimeout(to);sc.remove();window[cb]=()=>{}};
+ const fail=()=>{info.textContent='Saran pencarian tidak bisa diambil sekarang.';done()};
+ const to=setTimeout(fail,8000);
+ window[cb]=d=>{
+  info.textContent=d[1].length?'Saran ketikan di YouTube (klik untuk dipakai):':'Tidak ada saran untuk kata ini.';
+  d[1].slice(0,8).forEach(x=>{const b=document.createElement('button');b.textContent=x[0];b.onclick=()=>{$('topic').value=x[0];$('riset').click()};info.after(b,' ')});
+  done();
+ };
+ sc.onerror=fail;
+ sc.src=`https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&hl=id&gl=id&jsonp=${cb}&q=${encodeURIComponent(q)}`;
+ document.body.append(sc);
 };
 </script></body></html>
